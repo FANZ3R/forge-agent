@@ -1,0 +1,19 @@
+{
+  "id": "fix_stack_underflow",
+  "instruction": "stack.py has a Stack class. Calling pop() on an empty stack currently raises IndexError with an unhelpful message. Make it raise a StackEmptyError (define it in stack.py, subclassing Exception) with the message 'pop from empty stack'. Everything else must keep working.",
+  "difficulty": "easy",
+  "tags": [
+    "api-change",
+    "exceptions"
+  ],
+  "max_steps": 20,
+  "files": {
+    "stack.py": "class Stack:\n    \"\"\"A last-in first-out stack.\"\"\"\n\n    def __init__(self, items=None):\n        self._items = list(items or [])\n\n    def push(self, item):\n        self._items.append(item)\n\n    def pop(self):\n        return self._items.pop()\n\n    def peek(self):\n        return self._items[-1]\n\n    def __len__(self):\n        return len(self._items)\n"
+  },
+  "hidden_tests": {
+    "tests/test_hidden_stack.py": "import pytest\n\nfrom stack import Stack, StackEmptyError\n\n\ndef test_push_pop():\n    s = Stack()\n    s.push(1)\n    s.push(2)\n    assert s.pop() == 2\n    assert len(s) == 1\n\n\ndef test_pop_empty_raises():\n    s = Stack()\n    with pytest.raises(StackEmptyError) as excinfo:\n        s.pop()\n    assert 'pop from empty stack' in str(excinfo.value)\n\n\ndef test_error_is_exception():\n    assert issubclass(StackEmptyError, Exception)\n"
+  },
+  "solution": {
+    "stack.py": "class StackEmptyError(Exception):\n    \"\"\"Raised when a stack operation needs an item and there is none.\"\"\"\n\n\nclass Stack:\n    \"\"\"A last-in first-out stack.\"\"\"\n\n    def __init__(self, items=None):\n        self._items = list(items or [])\n\n    def push(self, item):\n        self._items.append(item)\n\n    def pop(self):\n        if not self._items:\n            raise StackEmptyError('pop from empty stack')\n        return self._items.pop()\n\n    def peek(self):\n        return self._items[-1]\n\n    def __len__(self):\n        return len(self._items)\n"
+  }
+}
