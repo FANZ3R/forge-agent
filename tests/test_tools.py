@@ -105,6 +105,13 @@ def test_missing_file_suggests_a_close_match(registry, ctx):
     result = registry.execute("read_file", {"path": "mian.py"}, ctx)
     assert not result.ok
     assert "does not exist" in result.content
+    assert "main.py" in result.content, "a transposed name should be suggested"
+
+
+def test_right_name_wrong_directory_is_pointed_at(registry, ctx):
+    result = registry.execute("read_file", {"path": "src/util.py"}, ctx)
+    assert not result.ok
+    assert "pkg/util.py" in result.content
 
 
 # -- read / list / search ----------------------------------------------------

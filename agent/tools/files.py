@@ -254,21 +254,30 @@ Parent directories are created for you.
 
 
 def _suggest_similar(ctx: ToolContext, missing: Path) -> str:
-    """Cheap did-you-mean, so a wrong path costs one step instead of five."""
+    """Did-you-mean, so a wrong path costs one step instead of five.
+
+    Matching is on the file NAME, not the whole path, and with no prefix
+    filter: the common mistakes are a transposition (mian.py), a wrong
+    directory (src/main.py vs main.py) and a wrong extension, and a prefix
+    glob catches none of them.
+    """
     import difflib
 
     target = missing.name
-    candidates: list[str] = []
-    for found in ctx.workspace.rglob(target[:3] + "*" if len(target) > 3 else "*"):
+    candidates: dict[str, str] = {}  # name -> relative path
+    for found in ctx.workspace.rglob("*"):
+        if len(candidates) >= 2000:
+            break
         if any(part in SKIP_DIRS for part in found.parts):
             continue
         if found.is_file():
-            candidates.append(ctx.rel(found))
-        if len(candidates) > 400:
-            break
-    close = difflib.get_close_matches(ctx.rel(missing), candidates, n=3, cutoff=0.5)
-    if not close:
-        close = [c for c in candidates if Path(c).name == target][:3]
+            candidates.setdefault(found.name, ctx.rel(found))
+
+    #  An exact file name in another directory is the best possible hint.
+    if target in candidates:
+        return f" There is a file with that name at: {candidates[target]}."
+
+    close = difflib.get_close_matches(target, list(candidates), n=3, cutoff=0.6)
     if close:
-        return " Did you mean: " + ", ".join(close) + "?"
+        return " Did you mean: " + ", ".join(candidates[name] for name in close) + "?"
     return " Use list_files to see what exists."
