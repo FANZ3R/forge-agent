@@ -35,10 +35,12 @@ from typing import Any, Callable
 from .config import Config
 from .context import ContextManager
 from .messages import (
+    FABRICATION_NOTICE,
     Message,
     ToolCall,
     assistant,
     recover_tool_calls_from_text,
+    strip_fabricated_tool_output,
     system,
     tool_result,
     user,
@@ -54,6 +56,9 @@ REPEAT_WARN_AT = 2
 REPEAT_ABORT_AT = 4
 #  How many consecutive failing tool results before we call it stuck.
 CONSECUTIVE_ERROR_LIMIT = 6
+#  How many times we tell the model that it invented a tool result before
+#  giving up on it. Two: once is usually a slip, three is a losing argument.
+FABRICATION_CORRECTION_LIMIT = 2
 
 
 @dataclass
@@ -138,8 +143,11 @@ class Agent:
         stop_reason = "max_steps"
         error: str | None = None
         step = 0
+        fabrications = 0
+        corrections_used = 0
 
         for step in range(1, limit + 1):
+            invented_output = False
             messages = self.context.fit(messages)
 
             try:
@@ -170,6 +178,25 @@ class Agent:
                         names=[c.name for c in recovered],
                     )
 
+            #  A reply that contains a tool-result block is claiming work the
+            #  runtime never did. Never let that reach the user as an answer.
+            if reply.content:
+                cleaned, fabricated = strip_fabricated_tool_output(reply.content)
+                if fabricated:
+                    reply.content = cleaned
+                    fabrications += 1
+                    invented_output = True
+                    self.tracer.emit(
+                        "fabricated_tool_output",
+                        step,
+                        count=len(fabricated),
+                        preview=fabricated[0][:300],
+                    )
+                    self._emit(
+                        "fabrication",
+                        {"step": step, "blocks": len(fabricated)},
+                    )
+
             messages.append(reply)
 
             if reply.content:
@@ -177,8 +204,29 @@ class Agent:
 
             # -- stop condition 1: the model answered -----------------------
             if not reply.tool_calls:
+                #  Do not accept an answer built on invented tool output.
+                #  Push back once or twice, then stop and say so, rather than
+                #  reporting a success that did not happen.
+                if invented_output and corrections_used < FABRICATION_CORRECTION_LIMIT:
+                    corrections_used += 1
+                    messages.append(Message(role="user", content=FABRICATION_NOTICE))
+                    self.tracer.emit("fabrication_correction", step, attempt=corrections_used)
+                    continue
+
                 answer = reply.content.strip()
-                stop_reason = "answered"
+                if invented_output:
+                    #  It kept inventing results after being told twice. Say
+                    #  so, rather than handing back a confident fiction.
+                    stop_reason = "fabricated"
+                    answer = (
+                        "The model reported work it did not do: it wrote tool-result "
+                        "blocks that the runtime never produced, and did not stop after "
+                        "being corrected. Treat its account of what changed as unreliable "
+                        "and check the files and the trace."
+                        + (f"\n\nWhat it said after the invented blocks were removed:\n{answer}" if answer else "")
+                    )
+                else:
+                    stop_reason = "answered"
                 break
 
             step_had_error = False

@@ -271,6 +271,56 @@ def recover_tool_calls_from_text(
     return recovered, remaining.strip()
 
 
+#  --------------------------------------------------------------------------
+#  Fabricated tool output.
+#
+#  Observed with qwen2.5-coder:3b. After a failed edit and a failing test run,
+#  the model ended its turn with:
+#
+#      <tool_response>
+#      Changed line 2 from `return a - b` to `return a + b.`
+#      </tool_response>
+#
+#  It had changed nothing. The file was untouched and the tests still failed.
+#  The model wrote what a successful tool result would have looked like and
+#  then stopped, and the loop accepted that as the final answer.
+#
+#  This is worse than an ordinary failure, because the run reports success.
+#  Only the runtime may produce a tool result; an assistant turn that contains
+#  one is making it up. Detect it, strip it, and tell the model.
+#  --------------------------------------------------------------------------
+
+_FABRICATED = re.compile(
+    r"<\s*(tool_response|tool_result|function_results|function_result|observation)\s*>"
+    r"(.*?)"
+    r"<\s*/\s*\1\s*>",
+    re.DOTALL | re.IGNORECASE,
+)
+
+FABRICATION_NOTICE = (
+    "You wrote a tool-result block in your own reply. Only the runtime "
+    "produces tool results, so nothing in that block happened: no file was "
+    "changed and no command ran. The real results are the tool messages "
+    "above, and the last one you received is what is actually true. "
+    "Either call the tool properly now, or report only what the tool "
+    "messages actually showed, including the failures."
+)
+
+
+def strip_fabricated_tool_output(content: str) -> tuple[str, list[str]]:
+    """Remove invented tool-result envelopes from an assistant message.
+
+    Returns (cleaned_content, fabricated_blocks).
+    """
+    if not content or "<" not in content:
+        return content, []
+    fabricated = [match.group(0) for match in _FABRICATED.finditer(content)]
+    if not fabricated:
+        return content, []
+    cleaned = _FABRICATED.sub("", content).strip()
+    return cleaned, fabricated
+
+
 def system(content: str) -> Message:
     return Message(role="system", content=content, pinned=True)
 

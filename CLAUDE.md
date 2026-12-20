@@ -50,8 +50,13 @@ Legend:
   - `qwen2.5-coder:7b` (4.4 GB) - pulled and tool-capable, but fails to load while a browser
     is open: `failed to allocate CPU_REPACK buffer of size 3121348608`. Needs most of the
     desktop closed first.
-- **What does run:** a 1.5B-class tool-capable model, with `FORGE_NUM_CTX` lowered to ~8192.
-  CPU-only generation is slow; expect tens of seconds per agent step.
+- **What does run:** `qwen2.5-coder:1.5b` and `qwen2.5-coder:3b`, with `FORGE_NUM_CTX` lowered
+  to ~8192. CPU-only generation is slow; expect tens of seconds per agent step.
+- **Neither small model can actually finish an agent task.** Measured on the one-line sign-bug
+  task: the 1.5B searched twice and gave up; the 3B searched, read the file, made a wrong edit,
+  ran the tests, saw them fail, and then fabricated a `<tool_response>` saying it had fixed the
+  file. The loop handles all of this correctly now, but do not expect a task to be solved
+  locally on this machine. Use a hosted provider for anything that must actually pass.
 - Because of this, the honest demo story for this machine is: the agent is provider-agnostic,
   it runs locally on a small model, and the headline eval numbers come from a hosted model
   through the same code path. The fallback chain is not a nice-to-have here, it is the plan.
@@ -132,6 +137,17 @@ CODE IT
       (`agent/context.py`)
 - [x] Stop conditions: max steps, repeated-call detection, consecutive-error detection
       (`agent/loop.py`)
+- [x] Small-model robustness, all three found by running real local models, not by review
+      (`agent/messages.py`, `tests/test_recovery.py`, `tests/test_fabrication.py`):
+      - the dict-vs-JSON-string difference is **symmetric**; the outbound half breaks Ollama's
+        chat template with `400 Value looks like object, but can't find closing '}' symbol`,
+        and only on step 2 once a tool call is in the history (`ToolCall.to_wire(dialect)`)
+      - small models describe the call in a ```json fence instead of emitting it, so
+        `tool_calls` is empty and the agent "answers" on step 1 having done nothing
+        (`recover_tool_calls_from_text`, registry-name allowlist so prose cannot execute)
+      - small models **invent** `<tool_response>` blocks claiming work they did not do;
+        stripped, corrected twice, then the run stops as `fabricated`
+        (`strip_fabricated_tool_output`)
 
 UNDERSTAND
 - [x] How function calling works under the hood (chat template, special tokens, server-side parsing)

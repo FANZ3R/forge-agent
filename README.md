@@ -141,8 +141,35 @@ that survives a real repository:
 | context fills up | old tool output elided, then summarised; task never dropped |
 | a tool itself has a bug | caught, returned as a tool message, run continues |
 | model *describes* a tool call instead of emitting one | recovered from the text and executed |
+| model *invents* a tool result it never got | stripped, model corrected, run marked `fabricated` |
 
 No failure mode raises at the model. The model is the retry loop.
+
+### Refusing work the model only claimed to do
+
+The worst failure in this list, because it reports success. Found by running a
+3B model: after a failed edit and a failing test run, it ended its turn with
+
+```
+<tool_response>
+Changed line 2 from `return a - b` to `return a + b`.
+</tool_response>
+```
+
+It had changed nothing. The file was untouched and the tests still failed. An
+agent that stops there hands back a confident, checkable-sounding lie, and
+every number downstream - eval scores included - inherits it.
+
+Only the runtime may produce a tool result. An assistant turn containing one
+is making it up, so `strip_fabricated_tool_output` removes the block, the
+model is told plainly that nothing in it happened and that the real tool
+messages are above it, and it gets to try again. After two corrections the run
+stops with `stop_reason="fabricated"` and an answer that says the account is
+unreliable, rather than passing the fiction along.
+
+The guard is narrow on purpose: it matches tool-result *envelopes*, so prose
+about a fix, and code containing `<` or `>`, are left alone
+([tests/test_fabrication.py](tests/test_fabrication.py)).
 
 ### Recovering a tool call from prose
 
