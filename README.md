@@ -90,9 +90,24 @@ Every OpenAI-compatible endpoint returns it as a **JSON string** that still
 needs `json.loads`. Swap provider without handling both and every tool call
 silently becomes `{}`.
 
-`ToolCall.from_wire` in [agent/messages.py](agent/messages.py) normalises
-both, and [tests/test_messages.py](tests/test_messages.py) pins the behaviour
-in both directions, including what happens when the JSON is malformed.
+**And it is symmetric**, which is the half that actually bites. You also have
+to send the arguments back in the right shape when the assistant turn goes
+into the history. Serialise them as a JSON string for Ollama and its chat
+template fails to render:
+
+```
+400 Value looks like object, but can't find closing '}' symbol
+```
+
+only on the **second** step, once a tool call is in the transcript, so step 1
+looks fine and the failure arrives with a message that mentions neither tools
+nor dialects.
+
+`ToolCall.from_wire` and `ToolCall.to_wire(dialect)` in
+[agent/messages.py](agent/messages.py) handle both directions, and
+[tests/test_messages.py](tests/test_messages.py) pins each one plus a
+round-trip through both dialects, including what happens when the JSON is
+malformed.
 
 ## The loop
 
@@ -125,8 +140,36 @@ that survives a real repository:
 | run never ends | hard step limit |
 | context fills up | old tool output elided, then summarised; task never dropped |
 | a tool itself has a bug | caught, returned as a tool message, run continues |
+| model *describes* a tool call instead of emitting one | recovered from the text and executed |
 
 No failure mode raises at the model. The model is the retry loop.
+
+### Recovering a tool call from prose
+
+Found by running a 1.5B model, not by guessing. Small models are advertised as
+tool-capable and will happily write the call they want:
+
+````
+```json
+{"name": "read_file", "arguments": {"path": "calc.py"}}
+```
+````
+
+as *ordinary text*, instead of through the chat template. Ollama then returns
+an empty `tool_calls`, the loop sees no tool call, and the agent "answers" on
+step 1 having done nothing. Treating that as a finished run is plainly wrong:
+the model asked for a tool.
+
+So before concluding a run is over, `recover_tool_calls_from_text` scans the
+reply for the three shapes models actually emit - a fenced block, a
+`<tool_call>` tag, and a bare object - extracts them with a brace-balancing
+scanner rather than a regex (a regex stops at the first `}` and truncates the
+nested arguments), and executes them.
+
+The guard that makes this safe: **only names that exist in the registry are
+accepted.** A model merely discussing JSON, or naming a tool that is not
+there, is left alone as an answer. [tests/test_recovery.py](tests/test_recovery.py)
+pins both directions.
 
 ## Tools
 

@@ -14,6 +14,7 @@ care which endpoint produced it.
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from dataclasses import dataclass, field
 from typing import Any, Literal
@@ -77,8 +78,20 @@ class ToolCall:
             raw_arguments=repr(raw),
         )
 
-    def to_wire(self) -> dict[str, Any]:
-        """Shape an assistant tool call for the transcript we send back."""
+    def to_wire(self, dialect: str = "openai") -> dict[str, Any]:
+        """Shape an assistant tool call for the transcript we send back.
+
+        The dict-vs-string difference is symmetric, and the outbound half is
+        easy to miss because it only breaks on the *second* step, once a tool
+        call is already in the history. Send a JSON string to Ollama's native
+        API and its chat template fails to render the message:
+
+            400 Value looks like object, but can't find closing '}' symbol
+
+        So: dict for Ollama, string for OpenAI-compatible endpoints.
+        """
+        if dialect == "ollama":
+            return {"function": {"name": self.name, "arguments": self.arguments}}
         return {
             "id": self.id,
             "type": "function",
@@ -113,7 +126,7 @@ class Message:
         if self.role == "assistant":
             out: dict[str, Any] = {"role": "assistant", "content": self.content or ""}
             if self.tool_calls:
-                out["tool_calls"] = [tc.to_wire() for tc in self.tool_calls]
+                out["tool_calls"] = [tc.to_wire(dialect) for tc in self.tool_calls]
             return out
 
         if self.role == "tool":
@@ -131,6 +144,131 @@ class Message:
             return out
 
         return {"role": self.role, "content": self.content}
+
+
+#  --------------------------------------------------------------------------
+#  Recovering a tool call the runtime failed to parse.
+#
+#  Small models are the problem here. A 1.5B model is advertised as
+#  tool-capable and will happily *describe* the call it wants:
+#
+#      ```json
+#      {"name": "read_file", "arguments": {"path": "calc.py"}}
+#      ```
+#
+#  but emit it as ordinary text instead of the special tokens the chat
+#  template expects. Ollama then returns an empty `tool_calls`, the loop sees
+#  no tool call, and the run ends on step 1 having done nothing.
+#
+#  Treating that as "the model answered" is wrong: it clearly asked for a
+#  tool. So before concluding a run is finished, try to recover a call from
+#  the text. Only names that actually exist are accepted, so a model merely
+#  *discussing* JSON cannot be turned into an execution.
+#  --------------------------------------------------------------------------
+
+_FENCE = re.compile(r"```(?:json|tool_call)?\s*(\{.*?\})\s*```", re.DOTALL)
+_TAG = re.compile(r"<tool_call>\s*(\{.*?\})\s*</tool_call>", re.DOTALL)
+#  Only where a tool-call-shaped object plausibly starts. The object itself is
+#  then taken by balancing braces, because a regex cannot: `.*?` stops at the
+#  first "}" and truncates the nested arguments object.
+_BARE_START = re.compile(r'\{\s*"(?:name|tool|function)"\s*:')
+
+
+def _balanced_object(text: str, start: int) -> str | None:
+    """The complete {...} beginning at `start`, respecting strings."""
+    depth = 0
+    in_string = False
+    escaped = False
+    for index in range(start, len(text)):
+        character = text[index]
+        if in_string:
+            if escaped:
+                escaped = False
+            elif character == "\\":
+                escaped = True
+            elif character == '"':
+                in_string = False
+            continue
+        if character == '"':
+            in_string = True
+        elif character == "{":
+            depth += 1
+        elif character == "}":
+            depth -= 1
+            if depth == 0:
+                return text[start : index + 1]
+    return None
+
+
+def _candidate_blocks(text: str) -> list[str]:
+    blocks: list[str] = []
+    for pattern in (_TAG, _FENCE):
+        blocks.extend(match.group(1) for match in pattern.finditer(text))
+    for match in _BARE_START.finditer(text):
+        block = _balanced_object(text, match.start())
+        if block and block not in blocks:
+            blocks.append(block)
+    return blocks
+
+
+def recover_tool_calls_from_text(
+    content: str, valid_names: set[str] | frozenset[str]
+) -> tuple[list[ToolCall], str]:
+    """Pull tool calls out of an assistant message's prose.
+
+    Returns (calls, remaining_text). An empty list means the message really
+    was an answer and the loop should stop.
+    """
+    if not content or "{" not in content:
+        return [], content
+
+    recovered: list[ToolCall] = []
+    consumed: list[str] = []
+    #  A fenced {"function": {...}} is found twice: once as the fence, once as
+    #  the inner object. Dedupe on what the call actually is.
+    seen: set[str] = set()
+
+    for block in _candidate_blocks(content):
+        try:
+            data = json.loads(block)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(data, dict):
+            continue
+
+        #  Accept the three shapes models actually emit.
+        if "function" in data and isinstance(data["function"], dict):
+            data = data["function"]
+        name = data.get("name") or data.get("tool")
+        if not isinstance(name, str) or name not in valid_names:
+            continue
+
+        arguments = data.get("arguments", data.get("parameters", {}))
+        if isinstance(arguments, str):
+            try:
+                arguments = json.loads(arguments)
+            except json.JSONDecodeError:
+                continue
+        if not isinstance(arguments, dict):
+            continue
+
+        call = ToolCall(name=name, arguments=arguments)
+        if call.signature() in seen:
+            consumed.append(block)
+            continue
+        seen.add(call.signature())
+        recovered.append(call)
+        consumed.append(block)
+
+    if not recovered:
+        return [], content
+
+    remaining = content
+    for block in consumed:
+        remaining = remaining.replace(block, "")
+    remaining = re.sub(r"```(?:json|tool_call)?\s*```", "", remaining)
+    remaining = re.sub(r"<tool_call>\s*</tool_call>", "", remaining)
+    return recovered, remaining.strip()
 
 
 def system(content: str) -> Message:

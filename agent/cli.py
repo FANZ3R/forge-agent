@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from .config import Config
+from .config import Config, find_dotenv
 from .loop import Agent
 from .providers.base import Provider
 from .providers.mock import MockProvider, say
@@ -175,9 +175,14 @@ def doctor(config: Config) -> int:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
+    #  Resolve the .env BEFORE chdir. The agent is normally pointed at some
+    #  other directory, and that directory has no .env of ours; loading after
+    #  the chdir silently falls back to every default, which looks like the
+    #  wrong model being configured rather than the wrong file being read.
+    env_file = find_dotenv()
     workspace = Path(args.cwd).resolve()
     os.chdir(workspace)
-    config = Config.from_env(workspace)
+    config = Config.from_env(workspace, env_file=env_file)
     if args.approval:
         config.approval_mode = args.approval
     if args.max_steps:

@@ -34,7 +34,15 @@ from typing import Any, Callable
 
 from .config import Config
 from .context import ContextManager
-from .messages import Message, ToolCall, assistant, system, tool_result, user
+from .messages import (
+    Message,
+    ToolCall,
+    assistant,
+    recover_tool_calls_from_text,
+    system,
+    tool_result,
+    user,
+)
 from .prompts import build_system_prompt
 from .providers.base import Completion, Provider, ProviderError
 from .sandbox import Sandbox, cli_approver
@@ -144,6 +152,24 @@ class Agent:
                 break
 
             reply = completion.message
+
+            #  Small models often describe the call in prose instead of
+            #  emitting it as a tool call. Recover it before deciding the run
+            #  is over, otherwise the agent "answers" on step 1 having done
+            #  nothing. See recover_tool_calls_from_text.
+            if not reply.tool_calls and reply.content:
+                recovered, remaining = recover_tool_calls_from_text(
+                    reply.content, frozenset(self.registry.names())
+                )
+                if recovered:
+                    reply.tool_calls = recovered
+                    reply.content = remaining
+                    self.tracer.emit(
+                        "recovered_tool_calls",
+                        step,
+                        names=[c.name for c in recovered],
+                    )
+
             messages.append(reply)
 
             if reply.content:

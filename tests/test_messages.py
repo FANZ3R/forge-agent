@@ -62,10 +62,33 @@ def test_tool_result_addressing_differs_by_dialect():
     assert ollama_wire["name"] == "read_file"
 
 
-def test_assistant_tool_calls_serialise_as_json_strings():
+def test_assistant_tool_calls_serialise_as_json_strings_for_openai():
     call = ToolCall(name="edit_file", arguments={"path": "a.py"})
     wire = assistant("", [call]).to_wire("openai")
     assert json.loads(wire["tool_calls"][0]["function"]["arguments"]) == {"path": "a.py"}
+
+
+def test_assistant_tool_calls_stay_dicts_for_ollama():
+    """The outbound half of the dialect difference.
+
+    Sending a JSON string here makes Ollama's chat template fail to render
+    with 400 "Value looks like object, but can't find closing '}' symbol",
+    and only on the second step, once a tool call is in the history.
+    """
+    call = ToolCall(name="edit_file", arguments={"path": "a.py"})
+    wire = assistant("", [call]).to_wire("ollama")
+    arguments = wire["tool_calls"][0]["function"]["arguments"]
+    assert isinstance(arguments, dict)
+    assert arguments == {"path": "a.py"}
+
+
+def test_a_round_trip_through_each_dialect_preserves_arguments():
+    original = ToolCall(name="edit_file", arguments={"path": "a.py", "n": 3})
+    for dialect in ("openai", "ollama"):
+        back = ToolCall.from_wire(original.to_wire(dialect))
+        assert back.name == original.name
+        assert back.arguments == original.arguments
+        assert back.parse_error is None
 
 
 def test_signature_is_stable_regardless_of_key_order():

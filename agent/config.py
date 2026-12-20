@@ -13,6 +13,23 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 
+def find_dotenv(start: str | os.PathLike[str] | None = None) -> Path | None:
+    """Nearest .env, walking up from `start`.
+
+    The agent is usually run against some *other* directory
+    (`forge -C ../their-repo "..."`), so looking only in the current working
+    directory finds nothing and every setting silently falls back to its
+    default. Walking up from where the command was launched finds the
+    project's own .env the way git finds .git.
+    """
+    current = Path(start or Path.cwd()).resolve()
+    for folder in [current, *current.parents]:
+        candidate = folder / ".env"
+        if candidate.is_file():
+            return candidate
+    return None
+
+
 def load_dotenv(path: str | os.PathLike[str] | None = None) -> dict[str, str]:
     """Minimal .env reader.
 
@@ -21,9 +38,9 @@ def load_dotenv(path: str | os.PathLike[str] | None = None) -> dict[str, str]:
     environment variables always win, so `GROQ_API_KEY=... python -m agent`
     overrides the file.
     """
-    env_path = Path(path) if path else Path.cwd() / ".env"
+    env_path = Path(path) if path else find_dotenv()
     loaded: dict[str, str] = {}
-    if not env_path.is_file():
+    if env_path is None or not env_path.is_file():
         return loaded
     for raw in env_path.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
@@ -82,8 +99,13 @@ class Config:
     max_tool_output_chars: int = 8000
 
     @classmethod
-    def from_env(cls, workspace: str | os.PathLike[str] | None = None) -> "Config":
-        load_dotenv()
+    def from_env(
+        cls,
+        workspace: str | os.PathLike[str] | None = None,
+        *,
+        env_file: str | os.PathLike[str] | None = None,
+    ) -> "Config":
+        load_dotenv(env_file)
         ws = Path(workspace or os.getcwd()).resolve()
 
         catalogue = {
