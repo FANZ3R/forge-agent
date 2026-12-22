@@ -25,6 +25,13 @@ tests/          the behaviour that must not regress
 > A single-page visual overview — tools, capabilities and honest limitations — is in
 > [docs/OVERVIEW.md](docs/OVERVIEW.md).
 
+## See it run
+
+Pointed read-only at an unrelated repo, offline on the local 30B model — it
+orients itself and summarises the project in five steps:
+
+![forge exploring a repository](docs/demo-run.svg)
+
 ## What it does
 
 Point it at a repository and give it a task. It orients itself with the tool

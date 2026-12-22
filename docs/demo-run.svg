@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 650" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">
+  <!-- window -->
+  <rect x="0" y="0" width="940" height="650" rx="14" fill="#0b1324"/>
+  <rect x="0.5" y="0.5" width="939" height="649" rx="14" fill="none" stroke="#1f2b40"/>
+  <!-- title bar -->
+  <path d="M0,14 Q0,0 14,0 L926,0 Q940,0 940,14 L940,44 L0,44 Z" fill="#111c30"/>
+  <circle cx="26" cy="22" r="6" fill="#ff5f56"/>
+  <circle cx="46" cy="22" r="6" fill="#ffbd2e"/>
+  <circle cx="66" cy="22" r="6" fill="#27c93f"/>
+  <text x="470" y="27" fill="#5e6f8a" font-size="12.5" text-anchor="middle">forge — agent run · offline · qwen3-coder:30b</text>
+
+  <g font-size="14.5">
+    <!-- command -->
+    <text x="26" y="78"><tspan fill="#34d399">$</tspan> <tspan fill="#f1f5f9">forge</tspan> <tspan fill="#64748b">-C</tspan> <tspan fill="#93c5fd">~/PROJECT/PIPEINED_KG_EFFICIENCY_EXPT</tspan> <tspan fill="#64748b">\</tspan></text>
+    <text x="26" y="102"><tspan fill="#e2e8f0">    "Give me a summary of what this repo is all about"</tspan></text>
+
+    <text x="26" y="134" fill="#4b5c75" font-size="12.5">tools: list_files, read_file, search_code, edit_file, write_file, run_command, run_tests   ·   max steps: 40</text>
+
+    <!-- reasoning + tool calls -->
+    <text x="26" y="166" fill="#94a6c0">I'll explore this repository to understand what it's about.</text>
+    <text x="42" y="192"><tspan fill="#38bdf8">&#9656; ls</tspan></text>
+    <text x="26" y="218" fill="#94a6c0">Reading the entry points to see how the pipeline fits together:</text>
+    <text x="42" y="244"><tspan fill="#38bdf8">&#9656; read</tspan>  <tspan fill="#cbd5e1">README.md</tspan></text>
+    <text x="42" y="268"><tspan fill="#38bdf8">&#9656; read</tspan>  <tspan fill="#cbd5e1">config/default.yaml</tspan></text>
+    <text x="42" y="292"><tspan fill="#38bdf8">&#9656; read</tspan>  <tspan fill="#cbd5e1">scripts/run_pipeline.py</tspan></text>
+  </g>
+
+  <!-- answer card -->
+  <rect x="26" y="316" width="888" height="268" rx="10" fill="#0e1a2e" stroke="#243247"/>
+  <rect x="26" y="316" width="4" height="268" rx="2" fill="#38bdf8"/>
+  <g font-size="14">
+    <text x="48" y="344" fill="#7dd3fc" font-size="16" font-weight="700">Knowledge Graph Extraction Pipeline</text>
+    <text x="48" y="372" fill="#cbd5e1">A production-ready pipeline that extracts knowledge graphs from multi-format</text>
+    <text x="48" y="392" fill="#cbd5e1">documents (JSON, CSV, Excel, PDF, DOCX, TXT) using spaCy and 5 relationship</text>
+    <text x="48" y="412" fill="#cbd5e1">discovery methods, with validation, dedup and monitoring built in.</text>
+
+    <text x="48" y="448" fill="#38bdf8">&#9656;</text><text x="70" y="448" fill="#e2e8f0">Ingestion · conversion · validation</text><text x="620" y="448" fill="#5e6f8a">src/data/</text>
+    <text x="48" y="474" fill="#38bdf8">&#9656;</text><text x="70" y="474" fill="#e2e8f0">Entity &amp; relationship extraction</text><text x="620" y="474" fill="#5e6f8a">src/extraction/</text>
+    <text x="48" y="500" fill="#38bdf8">&#9656;</text><text x="70" y="500" fill="#e2e8f0">Export to JSON · CSV · Neo4j</text><text x="620" y="500" fill="#5e6f8a">src/storage/</text>
+    <text x="48" y="526" fill="#38bdf8">&#9656;</text><text x="70" y="526" fill="#e2e8f0">Pipeline orchestration &amp; monitoring</text><text x="620" y="526" fill="#5e6f8a">src/pipeline/</text>
+
+    <text x="48" y="562" fill="#64748b" font-size="12.5">Run: place files in data/raw/ &#8594; python scripts/run_pipeline.py &#8594; entities + relationships exported.</text>
+  </g>
+
+  <!-- footer -->
+  <text x="26" y="614" font-size="13"><tspan fill="#22c55e">&#10003; answered in 5 steps</tspan><tspan fill="#5e6f8a">   ·   read-only exploration, no files changed   ·   fully offline on CPU   ·   every step traced to JSONL</tspan></text>
+</svg>
