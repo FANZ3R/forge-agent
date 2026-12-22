@@ -23,7 +23,8 @@ tests/          the behaviour that must not regress
 ![forge architecture](docs/architecture.svg)
 
 > A single-page visual overview — tools, capabilities and honest limitations — is in
-> [docs/OVERVIEW.md](docs/OVERVIEW.md).
+> [docs/OVERVIEW.md](docs/OVERVIEW.md). A from-the-basics, step-by-step build walkthrough
+> (how and why each piece was built) is in [docs/LEARNING_GUIDE.md](docs/LEARNING_GUIDE.md).
 
 ## See it run
 
