@@ -1,0 +1,22 @@
+{
+  "id": "failing_suite_repair",
+  "instruction": "The visible test suite in tests/test_cart.py is failing. Run it, read the failures, and fix the code in cart.py so that every test passes. Do not change the tests.",
+  "difficulty": "medium",
+  "tags": [
+    "bugfix",
+    "test-driven"
+  ],
+  "max_steps": 26,
+  "files": {
+    "cart.py": "class Cart:\n    \"\"\"A shopping cart with quantity-aware lines.\"\"\"\n\n    def __init__(self):\n        self.lines = {}\n\n    def add(self, sku, price, quantity=1):\n        self.lines[sku] = (price, quantity)\n\n    def remove(self, sku):\n        del self.lines[sku]\n\n    def subtotal(self):\n        return sum(price for price, quantity in self.lines.values())\n\n    def total(self, tax_rate=0.0):\n        return self.subtotal() * tax_rate\n"
+  },
+  "setup_tests": {
+    "tests/test_cart.py": "import pytest\n\nfrom cart import Cart\n\n\ndef test_adding_same_sku_accumulates():\n    c = Cart()\n    c.add('A', 10.0)\n    c.add('A', 10.0)\n    assert c.lines['A'][1] == 2\n\n\ndef test_subtotal_uses_quantity():\n    c = Cart()\n    c.add('A', 10.0, quantity=3)\n    assert c.subtotal() == 30.0\n\n\ndef test_total_adds_tax():\n    c = Cart()\n    c.add('A', 100.0)\n    assert c.total(tax_rate=0.2) == pytest.approx(120.0)\n\n\ndef test_remove_missing_is_quiet():\n    c = Cart()\n    c.remove('nope')\n    assert c.subtotal() == 0\n"
+  },
+  "hidden_tests": {
+    "tests/test_hidden_cart.py": "import pytest\n\nfrom cart import Cart\n\n\ndef test_accumulate_with_quantity():\n    c = Cart()\n    c.add('A', 5.0, quantity=2)\n    c.add('A', 5.0, quantity=3)\n    assert c.lines['A'][1] == 5\n    assert c.subtotal() == 25.0\n\n\ndef test_total_without_tax():\n    c = Cart()\n    c.add('A', 42.0)\n    assert c.total() == pytest.approx(42.0)\n\n\ndef test_multiple_skus():\n    c = Cart()\n    c.add('A', 1.5, quantity=2)\n    c.add('B', 4.0)\n    assert c.subtotal() == pytest.approx(7.0)\n    c.remove('A')\n    assert c.subtotal() == pytest.approx(4.0)\n"
+  },
+  "solution": {
+    "cart.py": "class Cart:\n    \"\"\"A shopping cart with quantity-aware lines.\"\"\"\n\n    def __init__(self):\n        self.lines = {}\n\n    def add(self, sku, price, quantity=1):\n        if sku in self.lines:\n            existing_price, existing_quantity = self.lines[sku]\n            self.lines[sku] = (existing_price, existing_quantity + quantity)\n        else:\n            self.lines[sku] = (price, quantity)\n\n    def remove(self, sku):\n        self.lines.pop(sku, None)\n\n    def subtotal(self):\n        return sum(price * quantity for price, quantity in self.lines.values())\n\n    def total(self, tax_rate=0.0):\n        return self.subtotal() * (1 + tax_rate)\n"
+  }
+}

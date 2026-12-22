@@ -1,0 +1,19 @@
+{
+  "id": "implement_from_spec",
+  "instruction": "parser.py is empty apart from a docstring. Implement a function `parse_duration(text)` that turns a duration string into a number of seconds. It must accept forms like '90s', '5m', '2h', '1d', and combinations like '1h30m' or '2d4h10s'. Whitespace is allowed and ignored. Unknown units or unparseable input must raise ValueError. Plain digits with no unit mean seconds.",
+  "difficulty": "medium",
+  "tags": [
+    "implement",
+    "spec"
+  ],
+  "max_steps": 28,
+  "files": {
+    "parser.py": "\"\"\"Duration parsing helpers.\"\"\"\n"
+  },
+  "hidden_tests": {
+    "tests/test_hidden_parser.py": "import pytest\n\nfrom parser import parse_duration\n\n\ndef test_single_units():\n    assert parse_duration('90s') == 90\n    assert parse_duration('5m') == 300\n    assert parse_duration('2h') == 7200\n    assert parse_duration('1d') == 86400\n\n\ndef test_combinations():\n    assert parse_duration('1h30m') == 5400\n    assert parse_duration('2d4h10s') == 187210\n\n\ndef test_whitespace_and_bare_number():\n    assert parse_duration(' 1h 30m ') == 5400\n    assert parse_duration('45') == 45\n\n\ndef test_bad_input():\n    for bad in ['', 'abc', '10x', 'h30']:\n        with pytest.raises(ValueError):\n            parse_duration(bad)\n"
+  },
+  "solution": {
+    "parser.py": "\"\"\"Duration parsing helpers.\"\"\"\n\nimport re\n\nUNITS = {'s': 1, 'm': 60, 'h': 3600, 'd': 86400}\n_PART = re.compile(r'(\\d+)([smhd])')\n\n\ndef parse_duration(text):\n    \"\"\"Turn a duration string such as '1h30m' into seconds.\"\"\"\n    if not isinstance(text, str):\n        raise ValueError('duration must be a string')\n    cleaned = ''.join(text.split())\n    if not cleaned:\n        raise ValueError('empty duration')\n    if cleaned.isdigit():\n        return int(cleaned)\n    total = 0\n    position = 0\n    for match in _PART.finditer(cleaned):\n        if match.start() != position:\n            raise ValueError(f'cannot parse duration: {text!r}')\n        total += int(match.group(1)) * UNITS[match.group(2)]\n        position = match.end()\n    if position != len(cleaned):\n        raise ValueError(f'cannot parse duration: {text!r}')\n    return total\n"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "id": "multi_file_rename",
+  "instruction": "The function `fmt` in formatting.py has a name nobody understands. Rename it to `format_currency` everywhere in the project, including its call sites. Behaviour must not change.",
+  "difficulty": "medium",
+  "tags": [
+    "refactor",
+    "multi-file"
+  ],
+  "max_steps": 24,
+  "files": {
+    "formatting.py": "def fmt(amount, symbol='$'):\n    \"\"\"Format a number as currency with two decimal places.\"\"\"\n    return f'{symbol}{amount:,.2f}'\n",
+    "invoice.py": "from formatting import fmt\n\n\ndef line_item(name, amount):\n    return f'{name}: {fmt(amount)}'\n\n\ndef total_line(amounts):\n    return 'Total: ' + fmt(sum(amounts))\n",
+    "report.py": "from formatting import fmt\n\n\ndef summary(amount):\n    return 'Due now: ' + fmt(amount, symbol='EUR ')\n"
+  },
+  "hidden_tests": {
+    "tests/test_hidden_rename.py": "import formatting\nimport invoice\nimport report\n\n\ndef test_new_name_exists():\n    assert hasattr(formatting, 'format_currency')\n\n\ndef test_old_name_gone():\n    assert not hasattr(formatting, 'fmt')\n\n\ndef test_behaviour_unchanged():\n    assert formatting.format_currency(1234.5) == '$1,234.50'\n    assert invoice.line_item('Widget', 2) == 'Widget: $2.00'\n    assert invoice.total_line([1, 2]) == 'Total: $3.00'\n    assert report.summary(10) == 'Due now: EUR 10.00'\n"
+  },
+  "must_not_contain": {
+    "invoice.py": [
+      "fmt("
+    ],
+    "report.py": [
+      "fmt("
+    ]
+  },
+  "solution": {
+    "formatting.py": "def format_currency(amount, symbol='$'):\n    \"\"\"Format a number as currency with two decimal places.\"\"\"\n    return f'{symbol}{amount:,.2f}'\n",
+    "invoice.py": "from formatting import format_currency\n\n\ndef line_item(name, amount):\n    return f'{name}: {format_currency(amount)}'\n\n\ndef total_line(amounts):\n    return 'Total: ' + format_currency(sum(amounts))\n",
+    "report.py": "from formatting import format_currency\n\n\ndef summary(amount):\n    return 'Due now: ' + format_currency(amount, symbol='EUR ')\n"
+  }
+}

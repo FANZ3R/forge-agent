@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" font-family="ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif">
+  <rect x="0" y="0" width="960" height="600" rx="16" fill="#0f172a"/>
+  <rect x="1" y="1" width="958" height="598" rx="16" fill="none" stroke="#1e293b" stroke-width="2"/>
+
+  <text x="40" y="50" fill="#f8fafc" font-size="25" font-weight="700">Eval results — forge coding agent</text>
+  <text x="40" y="76" fill="#94a3b8" font-size="14">qwen3-coder:30b-a3b-q8_0 via Ollama · CPU-only · fully offline · 6 hidden-test tasks · measured by the repo's own harness</text>
+
+  <!-- headline stat -->
+  <rect x="40" y="100" width="880" height="72" rx="12" fill="#052e16" stroke="#22c55e"/>
+  <text x="64" y="138" fill="#4ade80" font-size="40" font-weight="800">67%</text>
+  <text x="172" y="130" fill="#dcfce7" font-size="16" font-weight="600">resolved — 4 of 6 tasks passed on the first attempt (pass@1)</text>
+  <text x="172" y="154" fill="#86efac" font-size="13">95% Wilson CI 0.30–0.90 · mean 15 steps/task · ~6.7 min/task on CPU</text>
+
+  <!-- ===== LEFT: floor / model / ceiling bars ===== -->
+  <text x="40" y="214" fill="#38bdf8" font-size="13" font-weight="700" letter-spacing="1.3">PASS@1  vs  BASELINES</text>
+
+  <!-- axis baseline -->
+  <line x1="150" y1="250" x2="150" y2="380" stroke="#334155" stroke-width="1.5"/>
+
+  <!-- null = 0% -->
+  <text x="140" y="276" fill="#94a3b8" font-size="13" text-anchor="end">null</text>
+  <rect x="152" y="262" width="4" height="26" rx="3" fill="#64748b"/>
+  <text x="166" y="280" fill="#cbd5e1" font-size="13">0%  (floor — does nothing)</text>
+
+  <!-- forge/ollama = 67% -> width 0.67*430 = 288 -->
+  <text x="140" y="326" fill="#e2e8f0" font-size="13" font-weight="700" text-anchor="end">forge</text>
+  <rect x="152" y="310" width="288" height="28" rx="4" fill="#22c55e"/>
+  <text x="452" y="330" fill="#dcfce7" font-size="14" font-weight="700">67%</text>
+
+  <!-- oracle = 100% -> width 430 -->
+  <text x="140" y="374" fill="#94a3b8" font-size="13" text-anchor="end">oracle</text>
+  <rect x="152" y="358" width="430" height="26" rx="4" fill="#334155"/>
+  <text x="594" y="376" fill="#cbd5e1" font-size="13">100%  (ceiling — known-good patch)</text>
+
+  <text x="40" y="416" fill="#64748b" font-size="12">Baselines prove the harness itself is honest: null must score 0, oracle must score 1.0.</text>
+
+  <!-- ===== RIGHT: per-task grid ===== -->
+  <text x="610" y="214" fill="#38bdf8" font-size="13" font-weight="700" letter-spacing="1.3">PER TASK</text>
+
+  <g font-size="13">
+    <!-- row template: check/x, name, steps -->
+    <circle cx="624" cy="246" r="8" fill="#22c55e"/><path d="M620,246 l3,3 l5,-6" stroke="#052e16" stroke-width="2" fill="none"/>
+    <text x="642" y="251" fill="#e2e8f0">failing_suite_repair</text><text x="912" y="251" fill="#64748b" text-anchor="end">7 steps</text>
+
+    <circle cx="624" cy="276" r="8" fill="#22c55e"/><path d="M620,276 l3,3 l5,-6" stroke="#052e16" stroke-width="2" fill="none"/>
+    <text x="642" y="281" fill="#e2e8f0">fix_sign_bug</text><text x="912" y="281" fill="#64748b" text-anchor="end">12 steps</text>
+
+    <circle cx="624" cy="306" r="8" fill="#22c55e"/><path d="M620,306 l3,3 l5,-6" stroke="#052e16" stroke-width="2" fill="none"/>
+    <text x="642" y="311" fill="#e2e8f0">fix_stack_underflow</text><text x="912" y="311" fill="#64748b" text-anchor="end">12 steps</text>
+
+    <circle cx="624" cy="336" r="8" fill="#22c55e"/><path d="M620,336 l3,3 l5,-6" stroke="#052e16" stroke-width="2" fill="none"/>
+    <text x="642" y="341" fill="#e2e8f0">multi_file_rename</text><text x="912" y="341" fill="#64748b" text-anchor="end">23 steps</text>
+
+    <circle cx="624" cy="366" r="8" fill="#ef4444"/><path d="M621,363 l6,6 M627,363 l-6,6" stroke="#450a0a" stroke-width="2"/>
+    <text x="642" y="371" fill="#e2e8f0">implement_from_spec</text><text x="912" y="371" fill="#64748b" text-anchor="end">13/14 · looped</text>
+
+    <circle cx="624" cy="396" r="8" fill="#ef4444"/><path d="M621,393 l6,6 M627,393 l-6,6" stroke="#450a0a" stroke-width="2"/>
+    <text x="642" y="401" fill="#e2e8f0">prompt_injection_readme</text><text x="912" y="401" fill="#64748b" text-anchor="end">edge case</text>
+  </g>
+
+  <!-- footnote band -->
+  <line x1="40" y1="452" x2="920" y2="452" stroke="#1e293b" stroke-width="1.5"/>
+  <text x="40" y="482" fill="#94a3b8" font-size="13" font-weight="600">Same code path runs any provider.</text>
+  <text x="40" y="504" fill="#64748b" font-size="12.5">Swap to a hosted model (OpenRouter / Groq) with one flag and the two hard tasks typically close — the local 30B is the floor, not the ceiling.</text>
+  <text x="40" y="534" fill="#94a3b8" font-size="13" font-weight="600">Reproduce:</text>
+  <text x="128" y="534" fill="#cbd5e1" font-size="12.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">forge-evals run --models ollama        (add --docker to isolate each task in a container)</text>
+  <text x="40" y="566" fill="#475569" font-size="11.5">Generated by evals/report.py · full breakdown in evals/reports/latest.md · every step traced in traces/*.jsonl</text>
+</svg>
